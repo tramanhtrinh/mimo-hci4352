@@ -1,4 +1,5 @@
 import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,14 +8,13 @@ import { HighlightTitle } from '@/components/mimo/highlight-title';
 import { MimoCharacter } from '@/components/mimo/mimo-bear';
 import { MimoPet } from '@/components/mimo/mimo-pet';
 import { SparksPill } from '@/components/mimo/sparks-pill';
+import { TutorialSpacer } from '@/components/mimo/tutorial-coach';
 import { HandFonts, Palette, Pastel } from '@/constants/theme';
 import { SPARKS_PER_MINUTE, usePet } from '@/state/pet';
 import { DAILY_GIFT, SHOP, type ShopItem } from '@/state/shop';
 
 /** Where sparks earned from phone-free time get spent. */
 export default function RewardsScreen() {
-  const { message } = usePet();
-
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -23,9 +23,10 @@ export default function RewardsScreen() {
           <SparksPill />
         </View>
 
+        {/* Moved up from the very bottom (DP6): know how to earn before seeing prices. */}
+        <HowToEarn />
         <DailyGift />
         <DressingRoom />
-        {message && <Text style={styles.message}>{message}</Text>}
 
         <HighlightTitle textStyle={styles.sectionTitle}>Shop</HighlightTitle>
         <View style={styles.grid}>
@@ -35,7 +36,7 @@ export default function RewardsScreen() {
         </View>
 
         <YourTreats />
-        <HowToEarn />
+        <TutorialSpacer />
       </ScrollView>
     </SafeAreaView>
   );
@@ -91,15 +92,34 @@ function ShopCard({ item }: { item: ShopItem }) {
   const isOwned = owned.includes(item.id);
   const isWorn = equipped === item.id;
   const short = item.cost - sparks;
+  const locked = !isOwned && short > 0;
+  // Spending asks twice, like feeding: first tap shows the cost, second tap buys (DP6).
+  const [confirming, setConfirming] = useState(false);
 
-  let label = `Buy · ${item.cost}`;
-  let onPress = () => buyItem(item.id);
+  // A confirm that's left alone quietly resets.
+  useEffect(() => {
+    if (!confirming) return;
+    const timer = setTimeout(() => setConfirming(false), 4000);
+    return () => clearTimeout(timer);
+  }, [confirming]);
+
+  let label = `Buy · ${item.cost} sparks`;
+  let onPress = () => setConfirming(true);
   if (isWorn) {
-    label = 'Wearing';
+    label = 'Take off';
     onPress = () => equipItem(null);
   } else if (isOwned) {
     label = 'Wear';
     onPress = () => equipItem(item.id);
+  } else if (locked) {
+    // The reason sits on the button itself, not in a message further down the page (DP6).
+    label = `🔒 Need ${short} more`;
+  } else if (confirming) {
+    label = `Confirm · −${item.cost}`;
+    onPress = () => {
+      setConfirming(false);
+      buyItem(item.id);
+    };
   }
 
   return (
@@ -109,15 +129,34 @@ function ShopCard({ item }: { item: ShopItem }) {
       </View>
       <Text style={styles.itemName}>{item.name}</Text>
       <Text style={styles.itemBlurb}>{item.blurb}</Text>
-      {!isOwned && short > 0 && <Text style={styles.itemShort}>{short} more sparks</Text>}
+      {isWorn && <Text style={styles.itemShort}>Wearing now ✓</Text>}
+      {confirming && !locked && !isOwned && (
+        <Text style={styles.itemShort}>
+          {sparks} → {sparks - item.cost} sparks
+        </Text>
+      )}
       <Pressable
         onPress={onPress}
+        disabled={locked}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: locked }}
+        accessibilityLabel={locked ? `${item.name}, needs ${short} more sparks` : `${label}, ${item.name}`}
         style={({ pressed }) => [
           styles.itemButton,
-          (isOwned || short <= 0) && styles.itemButtonInk,
+          !locked && styles.itemButtonInk,
+          confirming && styles.itemButtonConfirm,
+          locked && styles.itemButtonLocked,
           pressed && styles.pressed,
         ]}>
-        <Text style={[styles.itemButtonText, (isOwned || short <= 0) && styles.itemButtonTextInk]}>{label}</Text>
+        <Text
+          style={[
+            styles.itemButtonText,
+            !locked && styles.itemButtonTextInk,
+            confirming && styles.itemButtonText,
+            locked && styles.itemButtonTextLocked,
+          ]}>
+          {label}
+        </Text>
       </Pressable>
     </View>
   );
@@ -157,14 +196,22 @@ function HowToEarn() {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.cardTitle}>How to earn sparks</Text>
+      <View style={styles.earnHeader}>
+        <Text style={styles.cardTitle}>How to earn sparks</Text>
+        <Pressable onPress={() => router.push('/help')} accessibilityRole="link" hitSlop={8}>
+          <Text style={styles.link}>All the details</Text>
+        </Pressable>
+      </View>
       {ways.map((w) => (
         <View key={w} style={styles.way}>
           <Sparkle size={12} />
           <Text style={styles.wayText}>{w}</Text>
         </View>
       ))}
-      <Pressable onPress={() => router.push('/focus')} style={({ pressed }) => [styles.cta, pressed && styles.pressed]}>
+      <Pressable
+        onPress={() => router.push('/focus')}
+        accessibilityRole="button"
+        style={({ pressed }) => [styles.cta, pressed && styles.pressed]}>
         <Text style={styles.ctaText}>Start phone-free time</Text>
       </Pressable>
     </View>
@@ -200,11 +247,11 @@ const styles = StyleSheet.create({
     fontSize: 34,
     color: Palette.ink,
   },
-  message: {
-    textAlign: 'center',
-    fontFamily: HandFonts.bold,
-    fontSize: 16,
-    color: Palette.ink,
+  earnHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   sectionTitle: {
     fontFamily: HandFonts.bold,
@@ -329,7 +376,7 @@ const styles = StyleSheet.create({
   },
   itemShort: {
     fontFamily: HandFonts.bold,
-    fontSize: 13,
+    fontSize: 14,
     color: Palette.muted,
   },
   itemButton: {
@@ -343,6 +390,16 @@ const styles = StyleSheet.create({
   },
   itemButtonInk: {
     backgroundColor: Palette.ink,
+  },
+  itemButtonConfirm: {
+    backgroundColor: Pastel.butter,
+  },
+  itemButtonLocked: {
+    borderColor: Palette.shade,
+    backgroundColor: Palette.paper,
+  },
+  itemButtonTextLocked: {
+    color: Palette.muted,
   },
   itemButtonText: {
     fontFamily: HandFonts.bold,

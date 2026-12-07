@@ -8,12 +8,15 @@ import { HighlightTitle } from '@/components/mimo/highlight-title';
 import { MimoCharacter } from '@/components/mimo/mimo-bear';
 import { SparksPill } from '@/components/mimo/sparks-pill';
 import { WeeklyFlow } from '@/components/mimo/weekly-flow';
+import { TutorialSpacer } from '@/components/mimo/tutorial-coach';
 import { HandFonts, Palette, Pastel } from '@/constants/theme';
-import { isScheduledToday, todayIndex } from '@/state/goals';
+import { goalTally, isScheduledToday } from '@/state/goals';
 import { usePet } from '@/state/pet';
+import { TARGET_GLOW, useTutorial } from '@/state/tutorial';
 
 export default function GoalsScreen() {
-  const { goals, message } = usePet();
+  const { goals } = usePet();
+  const { isTarget } = useTutorial();
   const today = goals.filter(isScheduledToday);
   const restDay = goals.filter((g) => !isScheduledToday(g));
   const newGoal = () => router.push('/goal-editor');
@@ -30,11 +33,12 @@ export default function GoalsScreen() {
 
         <WeeklyFlow />
 
-        <Pressable onPress={newGoal} style={({ pressed }) => [styles.newGoal, pressed && styles.pressed]}>
+        <Pressable
+          onPress={newGoal}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.newGoal, isTarget('create-goal') && TARGET_GLOW, pressed && styles.pressed]}>
           <Text style={styles.newGoalText}>+ Create a goal</Text>
         </Pressable>
-
-        {message && <Text style={styles.message}>{message}</Text>}
 
         {goals.length === 0 && (
           <View style={styles.empty}>
@@ -52,6 +56,7 @@ export default function GoalsScreen() {
         {restDay.map((goal) => (
           <GoalCard key={goal.id} goal={goal} />
         ))}
+        <TutorialSpacer />
       </ScrollView>
     </SafeAreaView>
   );
@@ -60,28 +65,31 @@ export default function GoalsScreen() {
 /** How many scheduled days so far this week were kept: accountability without judgement. */
 function WeekSummary() {
   const { goals } = usePet();
-  const today = todayIndex();
-  let scheduled = 0;
-  let kept = 0;
-  for (const g of goals) {
-    g.days.forEach((on, i) => {
-      if (!on || i > today) return;
-      // today only counts once it's been checked in
-      if (i === today && !g.week[i]) return;
-      scheduled += 1;
-      if (g.week[i] === 'done') kept += 1;
-    });
-  }
+  const { today, week } = goalTally(goals);
 
   return (
     <View style={styles.summary}>
       <View style={styles.summaryRow}>
-        <Text style={styles.summaryTitle}>This week</Text>
+        <Text style={styles.summaryTitle}>Today</Text>
         <Text style={styles.summaryValue}>
-          {kept} / {scheduled} kept
+          {today.total === 0 ? 'No goals today' : `${today.kept} of ${today.total} kept`}
         </Text>
       </View>
-      <HatchedProgress value={scheduled ? kept / scheduled : 0} duration={900} color={Pastel.butter} />
+      {today.open > 0 && (
+        <Text style={styles.summaryOpen}>
+          {today.open} still to check in{today.skipped > 0 ? ` · ${today.skipped} not today` : ''}
+        </Text>
+      )}
+      <View style={styles.summaryRow}>
+        <Text style={styles.summaryTitle}>This week so far</Text>
+        <Text style={styles.summaryValue}>
+          {week.kept} of {week.scheduled} kept
+        </Text>
+      </View>
+      <HatchedProgress value={week.scheduled ? week.kept / week.scheduled : 0} duration={900} color={Pastel.butter} />
+      <Text style={styles.summaryHint}>
+        Week dots on each goal: ✓ kept · – not today · faded = not scheduled · bold ring = today.
+      </Text>
       <Text style={styles.summaryHint}>
         You set these goals, so you decide what&apos;s realistic. Missed one? Make it easier and keep going.
       </Text>
@@ -148,18 +156,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 14,
     borderRadius: 24,
+    borderWidth: 2,
+    borderColor: Palette.ink,
     backgroundColor: Palette.ink,
+    boxShadow: '3px 3px 0px #696865',
   },
   newGoalText: {
     fontFamily: HandFonts.bold,
     fontSize: 20,
     color: Palette.white,
   },
-  message: {
-    textAlign: 'center',
+  summaryOpen: {
+    marginTop: -6,
     fontFamily: HandFonts.bold,
-    fontSize: 16,
-    color: Palette.ink,
+    fontSize: 15,
+    color: Palette.muted,
   },
   sectionTitle: {
     marginTop: 8,

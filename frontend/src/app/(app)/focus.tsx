@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Sparkle } from '@/components/mimo/decorations';
@@ -8,9 +8,14 @@ import { HatchedProgress } from '@/components/mimo/hatched-progress';
 import { HighlightTitle } from '@/components/mimo/highlight-title';
 import { MimoPet } from '@/components/mimo/mimo-pet';
 import { HandFonts, Palette, Pastel } from '@/constants/theme';
+import { useAuth } from '@/state/auth';
 import { focusReward, levelFor, restGoalsKeptBy, SPARKS_PER_MINUTE, usePet } from '@/state/pet';
 
-const DURATIONS = [5, 15, 30];
+/** Quick picks. They cover every length a rest goal can have, so a goal's timer always matches it (DP6). */
+const DURATIONS = [5, 10, 15, 30, 45, 60, 90, 120];
+const MIN_MINUTES = 5;
+const MAX_MINUTES = 180;
+const STEP = 5;
 
 type Summary = {
   minutes: number;
@@ -30,9 +35,16 @@ type Summary = {
  */
 export default function FocusScreen() {
   const [phase, setPhase] = useState<'setup' | 'running' | 'done'>('setup');
-  const [minutes, setMinutes] = useState(15);
-  // In demo speed one minute passes in one second, so a session fits in a presentation.
-  const [demoSpeed, setDemoSpeed] = useState(true);
+  // Opened from a rest goal's card: start at that goal's length (DP6).
+  const params = useLocalSearchParams<{ minutes?: string; goal?: string }>();
+  const { goals } = usePet();
+  const goal = goals.find((g) => g.id === params.goal);
+  const initial = Number(params.minutes);
+  const [minutes, setMinutes] = useState(
+    Number.isFinite(initial) && initial >= MIN_MINUTES ? Math.min(MAX_MINUTES, initial) : 15,
+  );
+  // Real time by default (DP6). Demo speed (1 min = 1 sec) is an opt-in for class presentations.
+  const [demoSpeed, setDemoSpeed] = useState(false);
   const [summary, setSummary] = useState<Summary | null>(null);
 
   return (
@@ -44,6 +56,8 @@ export default function FocusScreen() {
           demoSpeed={demoSpeed}
           onDemoSpeed={setDemoSpeed}
           onStart={() => setPhase('running')}
+          goalTitle={goal?.title}
+          goalMinutes={goal?.minutes}
         />
       )}
       {phase === 'running' && (
@@ -67,26 +81,36 @@ function Setup({
   demoSpeed,
   onDemoSpeed,
   onStart,
+  goalTitle,
+  goalMinutes,
 }: {
   minutes: number;
   onMinutes: (m: number) => void;
   demoSpeed: boolean;
   onDemoSpeed: (on: boolean) => void;
   onStart: () => void;
+  goalTitle?: string;
+  goalMinutes?: number;
 }) {
   const { name } = usePet();
+  const { user } = useAuth();
   const reward = focusReward(minutes, 0, false);
 
   return (
-    <SafeAreaView style={styles.setup}>
+    <SafeAreaView style={styles.flex}>
+      <ScrollView contentContainerStyle={[styles.setup, styles.setupScroll]}>
+      {/* Clearly labelled exit in the usual top-left spot (DP6: "not now" wasn't recognised as cancel). */}
       <Pressable
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/home'))}
         hitSlop={12}
+        accessibilityRole="button"
         style={styles.close}>
-        <Text style={styles.closeText}>not now</Text>
+        <Text style={styles.closeText}>← Cancel</Text>
       </Pressable>
 
-      <MimoPet size={150} mood="sleepy" />
+      <View style={styles.setupPet}>
+        <MimoPet size={120} mood="sleepy" />
+      </View>
       <HighlightTitle textStyle={styles.title} style={styles.centered}>
         Phone-free time
       </HighlightTitle>
@@ -94,6 +118,36 @@ function Setup({
         Put your phone face-down and {name} will nap beside you. You&apos;ll earn {SPARKS_PER_MINUTE} sparks for
         every minute away.
       </Text>
+      {goalTitle && goalMinutes != null && (
+        <Text style={[styles.goalNote, minutes < goalMinutes && styles.goalNoteWarn]}>
+          {minutes >= goalMinutes
+            ? `Finishing this keeps your goal “${goalTitle}” (${goalMinutes} min).`
+            : `Your goal “${goalTitle}” needs ${goalMinutes} min. This session won’t count for it.`}
+        </Text>
+      )}
+
+      {/* Custom length in 5-minute steps, plus quick picks below. */}
+      <View style={styles.stepper}>
+        <Pressable
+          onPress={() => onMinutes(Math.max(MIN_MINUTES, minutes - STEP))}
+          disabled={minutes <= MIN_MINUTES}
+          accessibilityRole="button"
+          accessibilityLabel="5 minutes less"
+          style={({ pressed }) => [styles.stepButton, minutes <= MIN_MINUTES && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.stepText}>−</Text>
+        </Pressable>
+        <Text style={styles.stepValue} accessibilityLiveRegion="polite">
+          {minutes} min
+        </Text>
+        <Pressable
+          onPress={() => onMinutes(Math.min(MAX_MINUTES, minutes + STEP))}
+          disabled={minutes >= MAX_MINUTES}
+          accessibilityRole="button"
+          accessibilityLabel="5 minutes more"
+          style={({ pressed }) => [styles.stepButton, minutes >= MAX_MINUTES && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.stepText}>+</Text>
+        </Pressable>
+      </View>
 
       <View style={styles.chips}>
         {DURATIONS.map((m) => (
@@ -103,7 +157,7 @@ function Setup({
             role="radio"
             aria-checked={m === minutes}
             style={[styles.chip, m === minutes && styles.chipActive]}>
-            <Text style={[styles.chipText, m === minutes && styles.chipTextActive]}>{m} min</Text>
+            <Text style={[styles.chipText, m === minutes && styles.chipTextActive]}>{m}</Text>
           </Pressable>
         ))}
       </View>
@@ -113,25 +167,33 @@ function Setup({
         <View style={styles.rewardRow}>
           <RewardChip label={`+${reward.sparks} sparks`} sparks />
           <RewardChip label={`+${reward.effect.energy} energy`} />
-          <RewardChip label={`+${reward.xp} growth`} />
+          <RewardChip label={`+${reward.xp} growth pts`} />
         </View>
+        <Text style={styles.howTracked}>
+          How it&apos;s tracked: the timer runs while mimo stays open. Leaving the app counts as a peek (−5 sparks),
+          and ending early gives half sparks.
+        </Text>
       </View>
 
-      <Pressable
-        onPress={() => onDemoSpeed(!demoSpeed)}
-        role="switch"
-        aria-checked={demoSpeed}
-        hitSlop={8}
-        style={styles.demoRow}>
-        <View style={[styles.toggle, demoSpeed && styles.toggleOn]}>
-          <View style={[styles.toggleKnob, demoSpeed && styles.toggleKnobOn]} />
-        </View>
-        <Text style={styles.demoText}>Demo speed (1 min = 1 sec)</Text>
-      </Pressable>
+      {/* Demo speed is for class presentations only, so real accounts never see it (DP6). */}
+      {user?.id === 'demo' && (
+        <Pressable
+          onPress={() => onDemoSpeed(!demoSpeed)}
+          role="switch"
+          aria-checked={demoSpeed}
+          hitSlop={8}
+          style={styles.demoRow}>
+          <View style={[styles.toggle, demoSpeed && styles.toggleOn]}>
+            <View style={[styles.toggleKnob, demoSpeed && styles.toggleKnobOn]} />
+          </View>
+          <Text style={styles.demoText}>Demo account only: demo speed (1 min passes in 1 sec)</Text>
+        </Pressable>
+      )}
 
       <Pressable onPress={onStart} style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
         <Text style={styles.primaryText}>Put phone down · {minutes} min</Text>
       </Pressable>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -312,8 +374,8 @@ function Done({ summary }: { summary: Summary }) {
         <View style={styles.rewardRow}>
           <RewardChip label={`+${summary.sparks} sparks`} sparks />
           <RewardChip label={`${summary.energy >= 0 ? '+' : ''}${summary.energy} energy`} />
-          <RewardChip label={`${summary.mood >= 0 ? '+' : ''}${summary.mood} mood`} />
-          <RewardChip label={`+${summary.xp} growth`} />
+          <RewardChip label={`${summary.mood >= 0 ? '+' : ''}${summary.mood} happiness`} />
+          <RewardChip label={`+${summary.xp} growth pts`} />
         </View>
         {summary.goalsDone.map((g) => (
           <Text key={g} style={styles.goalDone}>
@@ -329,7 +391,7 @@ function Done({ summary }: { summary: Summary }) {
           <View style={styles.growthLabels}>
             <Text style={styles.growthLabel}>{stage}</Text>
             <Text style={styles.growthLabel}>
-              {nextLevel ? `${nextLevel.xp - xp} growth to ${nextLevel.stage}` : 'fully grown'}
+              {nextLevel ? `${nextLevel.xp - xp} growth pts to ${nextLevel.stage}` : 'fully grown'}
             </Text>
           </View>
           <HatchedProgress value={progress} duration={900} color={Pastel.butter} />
@@ -378,14 +440,84 @@ const styles = StyleSheet.create({
     maxWidth: 480,
     alignSelf: 'center',
   },
+  flex: {
+    flex: 1,
+  },
+  // Undo setup's flex: 1 inside the ScrollView, or the content is squeezed to screen height.
+  setupPet: {
+    width: 120,
+    height: 120,
+    flexShrink: 0,
+  },
+  setupScroll: {
+    flex: 0,
+    flexGrow: 1,
+    paddingTop: 72,
+  },
   close: {
-    position: 'absolute',
-    top: 56,
-    right: 24,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderColor: Palette.ink,
+    backgroundColor: Palette.white,
   },
   closeText: {
     fontFamily: HandFonts.bold,
     fontSize: 17,
+    color: Palette.ink,
+  },
+  goalNote: {
+    fontFamily: HandFonts.bold,
+    fontSize: 16,
+    textAlign: 'center',
+    color: Palette.ink,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: Pastel.butter,
+    overflow: 'hidden',
+  },
+  goalNoteWarn: {
+    backgroundColor: Pastel.blush,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 18,
+  },
+  stepButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    borderWidth: 2,
+    borderColor: Palette.ink,
+    backgroundColor: Palette.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '2px 2px 0px #1A1A1A',
+  },
+  stepText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 26,
+    lineHeight: 28,
+    color: Palette.ink,
+  },
+  stepValue: {
+    fontFamily: HandFonts.bold,
+    fontSize: 30,
+    minWidth: 110,
+    textAlign: 'center',
+    color: Palette.ink,
+  },
+  disabled: {
+    opacity: 0.35,
+  },
+  howTracked: {
+    fontFamily: HandFonts.regular,
+    fontSize: 15,
+    lineHeight: 18,
     color: Palette.muted,
   },
   title: {
@@ -402,11 +534,15 @@ const styles = StyleSheet.create({
   },
   chips: {
     flexDirection: 'row',
-    gap: 10,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
   },
   chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    minWidth: 48,
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 18,
     borderWidth: 2,
     borderColor: Palette.ink,

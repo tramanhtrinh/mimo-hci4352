@@ -36,7 +36,8 @@ export type Goal = {
 
 export type GoalDraft = Omit<Goal, 'id' | 'streak' | 'week'> & { id?: string };
 
-export const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+/** Two-letter day labels so Tuesday/Thursday and Saturday/Sunday are never ambiguous (DP6). */
+export const DAY_LETTERS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const KIND_LABELS: Record<GoalKind, string> = {
@@ -343,3 +344,30 @@ export const INITIAL_GOALS: Goal[] = [
     week: seedWeek(WEEKDAYS, [2]),
   },
 ];
+
+/**
+ * One shared count of goal check-ins, used by both the Goals and Progress tabs so they
+ * never disagree (DP6: one screen said "1/1" while another goal was still waiting today).
+ * - today: goals scheduled today, split into kept, not today (skipped) and still open.
+ * - week: every scheduled day from Sunday through today. Today's open goals count as
+ *   scheduled, so "2 of 5 kept" honestly includes what's still to do.
+ */
+export function goalTally(goals: Goal[]) {
+  const t = todayIndex();
+  const today = { kept: 0, skipped: 0, open: 0, total: 0 };
+  const week = { kept: 0, scheduled: 0 };
+  for (const g of goals) {
+    g.days.forEach((on, i) => {
+      if (!on || i > t) return;
+      week.scheduled += 1;
+      if (g.week[i] === 'done') week.kept += 1;
+      if (i === t) {
+        today.total += 1;
+        if (g.week[i] === 'done') today.kept += 1;
+        else if (g.week[i] === 'skipped') today.skipped += 1;
+        else today.open += 1;
+      }
+    });
+  }
+  return { today, week };
+}

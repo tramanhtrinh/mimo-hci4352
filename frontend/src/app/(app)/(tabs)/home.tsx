@@ -1,7 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Link, router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { Sparkle } from '@/components/mimo/decorations';
 import { GoalCard } from '@/components/mimo/goal-card';
@@ -9,10 +10,12 @@ import { HighlightTitle } from '@/components/mimo/highlight-title';
 import { HatchedProgress } from '@/components/mimo/hatched-progress';
 import { MimoPet } from '@/components/mimo/mimo-pet';
 import { SparksPill } from '@/components/mimo/sparks-pill';
+import { TutorialSpacer } from '@/components/mimo/tutorial-coach';
 import { HandFonts, Palette, Pastel } from '@/constants/theme';
 import { useAuth } from '@/state/auth';
+import { useTutorial } from '@/state/tutorial';
 import { isScheduledToday } from '@/state/goals';
-import { currentNeed, levelFor, type Need, usePet } from '@/state/pet';
+import { currentNeed, levelFor, type Need, STAT_LABELS, usePet } from '@/state/pet';
 
 /** Sends the user wherever Mimo's current need is met. */
 function actOnNeed(need: Need) {
@@ -20,13 +23,14 @@ function actOnNeed(need: Need) {
 }
 
 export default function HomeScreen() {
-  const { goals, message } = usePet();
+  const { goals } = usePet();
   const todaysGoals = goals.filter(isScheduledToday);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Header />
+        <WelcomeTip />
         <PetCard />
         <TodayCard />
 
@@ -51,7 +55,7 @@ export default function HomeScreen() {
             </Link>
           )}
         </View>
-        {message && <Text style={styles.message}>{message}</Text>}
+        <TutorialSpacer />
       </ScrollView>
     </SafeAreaView>
   );
@@ -73,11 +77,71 @@ function Header() {
         <Text style={styles.petName} numberOfLines={1}>
           Hi, {firstName}
         </Text>
-        <Text style={styles.streak} numberOfLines={1}>
-          {name} · {streakDays}-day phone-free streak
+        {/* Short enough not to truncate on small phones (DP6); wraps rather than cutting off. */}
+        <Text style={styles.streak} numberOfLines={2}>
+          {streakDays > 0 ? `${streakDays}-day phone-free streak` : `Start a streak with ${name} today`}
         </Text>
       </View>
       <SparksPill />
+      <Pressable
+        onPress={() => router.push('/help')}
+        accessibilityRole="button"
+        accessibilityLabel="How mimo works"
+        hitSlop={8}
+        style={({ pressed }) => [styles.helpButton, pressed && styles.pressed]}>
+        <Text style={styles.helpText}>?</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * First-run invitation to the interactive tour (DP6: peers asked for guidance "right when you
+ * first log in"). Shown until the user starts the tour or says no; remembered per account.
+ */
+function WelcomeTip() {
+  const { user } = useAuth();
+  const { start } = useTutorial();
+  const key = `mimo:help-seen:${user?.id ?? 'guest'}`;
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    AsyncStorage.getItem(key)
+      .then((seen) => !cancelled && setShow(!seen))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+
+  const dismiss = () => {
+    setShow(false);
+    AsyncStorage.setItem(key, '1').catch(() => {});
+  };
+
+  if (!show) return null;
+  return (
+    <View style={styles.welcome}>
+      <Text style={styles.welcomeTitle}>New here? 👋</Text>
+      <Text style={styles.welcomeText}>
+        Take a quick tour: three short tasks you do right in the app, one step at a time. Replay it any time from the ?
+        button.
+      </Text>
+      <View style={styles.welcomeActions}>
+        <Pressable onPress={dismiss} accessibilityRole="button" hitSlop={8}>
+          <Text style={styles.welcomeDismiss}>Not now</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            dismiss();
+            start(0);
+          }}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.welcomeButton, pressed && styles.pressed]}>
+          <Text style={styles.welcomeButtonText}>Start the tour</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -86,9 +150,11 @@ function PetCard() {
   const { name, level, stage, stats, xp, nextLevel } = usePet();
   const need = currentNeed(stats);
   const growth = nextLevel ? (xp - levelFor(xp).xp) / (nextLevel.xp - levelFor(xp).xp) : 1;
+  // Same names and same three needs as the Pet tab (DP6 consistency).
   const shownStats = [
-    { label: 'HAPPINESS', value: stats.mood, color: Pastel.blush },
-    { label: 'ENERGY', value: stats.energy, color: Pastel.blush },
+    { label: STAT_LABELS.mood, value: stats.mood, color: Pastel.blush },
+    { label: STAT_LABELS.energy, value: stats.energy, color: Pastel.blush },
+    { label: STAT_LABELS.hunger, value: stats.hunger, color: Pastel.blush },
   ];
 
   return (
@@ -96,13 +162,6 @@ function PetCard() {
       <View style={styles.cardSparkle}>
         <Sparkle size={18} />
       </View>
-      <Link href="/pet" asChild>
-        <Pressable style={styles.arrowButton} accessibilityLabel={`Visit ${name}`} hitSlop={8}>
-          <Svg width={16} height={16} viewBox="0 0 16 16">
-            <Path d="M6 3 L11 8 L6 13" fill="none" stroke={Palette.white} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
-          </Svg>
-        </Pressable>
-      </Link>
 
       {/* Mimo speaks first: its need is the reason to act */}
       <View style={styles.speech}>
@@ -123,10 +182,10 @@ function PetCard() {
       <View style={styles.growth}>
         <View style={styles.statLabels}>
           <Text style={styles.statLabel}>
-            {name} · LEVEL {level} {stage.toUpperCase()}
+            {name} · Level {level} {stage}
           </Text>
           <Text style={styles.statLabel}>
-            {nextLevel ? `${nextLevel.xp - xp} to ${nextLevel.stage}` : 'fully grown'}
+            {nextLevel ? `${nextLevel.xp - xp} growth pts to ${nextLevel.stage}` : 'fully grown'}
           </Text>
         </View>
         <HatchedProgress value={growth} duration={900} color={Pastel.butter} />
@@ -163,7 +222,7 @@ function TodayCard() {
       <HatchedProgress value={Math.min(1, phoneFreeMinutes / dailyGoalMinutes)} duration={900} color={Pastel.butter} />
       <Text style={styles.todayHint}>
         {left > 0
-          ? `${left} more minutes keeps your streak and ${name}'s energy up.`
+          ? `${left} more phone-free minutes to reach today's goal. ${name}'s energy goes up too.`
           : `Daily goal reached! ${name} is so proud of you.`}
       </Text>
     </View>
@@ -231,17 +290,63 @@ const styles = StyleSheet.create({
     top: 18,
     left: 20,
   },
-  arrowButton: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    zIndex: 1,
+  welcome: {
+    gap: 8,
+    padding: 16,
+    borderRadius: 22,
+    borderWidth: 2,
+    borderColor: Palette.ink,
+    backgroundColor: Pastel.butter,
+  },
+  welcomeTitle: {
+    fontFamily: HandFonts.bold,
+    fontSize: 20,
+    color: Palette.ink,
+  },
+  welcomeText: {
+    fontFamily: HandFonts.regular,
+    fontSize: 16,
+    lineHeight: 20,
+    color: Palette.ink,
+  },
+  welcomeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 16,
+  },
+  welcomeDismiss: {
+    fontFamily: HandFonts.bold,
+    fontSize: 16,
+    color: Palette.ink,
+    textDecorationLine: 'underline',
+  },
+  welcomeButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: Palette.ink,
+  },
+  welcomeButtonText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 16,
+    color: Palette.white,
+  },
+  helpButton: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: Palette.ink,
+    borderWidth: 2,
+    borderColor: Palette.ink,
+    backgroundColor: Palette.white,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  helpText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 18,
+    lineHeight: 20,
+    color: Palette.ink,
   },
   speech: {
     marginTop: 28,
@@ -307,7 +412,7 @@ const styles = StyleSheet.create({
   },
   stats: {
     flexDirection: 'row',
-    gap: 14,
+    gap: 10,
     alignSelf: 'stretch',
   },
   stat: {
@@ -321,8 +426,7 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     fontFamily: HandFonts.bold,
-    fontSize: 13,
-    letterSpacing: 1,
+    fontSize: 15,
     color: Palette.ink,
   },
 
@@ -375,12 +479,6 @@ const styles = StyleSheet.create({
   addGoalText: {
     fontFamily: HandFonts.bold,
     fontSize: 18,
-    color: Palette.ink,
-  },
-  message: {
-    textAlign: 'center',
-    fontFamily: HandFonts.bold,
-    fontSize: 16,
     color: Palette.ink,
   },
 });

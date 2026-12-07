@@ -25,6 +25,24 @@ import { type AccessoryId, DAILY_GIFT, SHOP, todayKey } from '@/state/shop';
 
 export type StatKey = 'mood' | 'energy' | 'hunger';
 export type Stats = Record<StatKey, number>;
+
+/**
+ * The one set of names every screen uses for Mimo's needs (DP6: Home said "Happiness"
+ * while the Pet tab said "Mood", and "Hunger" confusingly went *up* after eating).
+ * The internal keys stay the same so saved data keeps working.
+ */
+export const STAT_LABELS: Record<StatKey, string> = {
+  mood: 'Happiness',
+  energy: 'Energy',
+  hunger: 'Fullness',
+};
+
+/** What raises each need, shown on the Pet tab and in Help. */
+export const STAT_HELP: Record<StatKey, string> = {
+  mood: 'Goes up when you play, keep a goal or buy an accessory.',
+  energy: 'Goes up when you rest together (phone-free time). Playing tires Mimo a little.',
+  hunger: 'Goes up when you feed Mimo a snack. Playing makes Mimo a bit hungry.',
+};
 export type RitualId = 'rest' | 'feed' | 'play';
 
 export type { Goal } from '@/state/goals';
@@ -43,7 +61,7 @@ export const RITUALS: Ritual[] = [
   {
     id: 'rest',
     title: 'Rest Together',
-    description: 'Put your phone down and nap with Mimo',
+    description: 'Phone-free session: put your phone down and Mimo naps with you',
     badge: 'Earns sparks',
     cost: 0,
     effect: {},
@@ -68,6 +86,18 @@ export const RITUALS: Ritual[] = [
     reaction: 'Mimo had so much fun playing with you!',
   },
 ];
+
+/** Sparks one round of the yarn-toss mini-game costs. */
+export const MINI_GAME_COST = 10;
+
+/** How a yarn-toss round with this score changes Mimo's needs (shown on the Game over card too). */
+export function miniGameEffect(score: number): Stats {
+  return {
+    mood: Math.min(25, 5 + score * 3),
+    energy: -Math.min(12, 2 + score),
+    hunger: -Math.min(10, score),
+  };
+}
 
 /** Snacks offered in the feed ritual. They all fill Mimo up the same; each gets its own reaction. */
 export const SNACKS = [
@@ -94,7 +124,6 @@ const DECAY_EVERY_MS = 20_000;
 
 type State = {
   name: string;
-  streakDays: number;
   sparks: number;
   xp: number;
   /** Phone-free minutes for each day of the current week, Sunday first. */
@@ -125,7 +154,6 @@ function seedMinutes() {
 
 const initialState: State = {
   name: 'Mimo',
-  streakDays: 3,
   sparks: 20,
   xp: 175,
   phoneFreeByDay: seedMinutes(),
@@ -147,7 +175,6 @@ const initialState: State = {
 /** Brand-new accounts start from scratch: a young Mimo and no goals yet. */
 const newUserState: State = {
   ...initialState,
-  streakDays: 0,
   sparks: 20,
   xp: 0,
   phoneFreeByDay: [0, 0, 0, 0, 0, 0, 0],
@@ -160,7 +187,6 @@ const newUserState: State = {
 
 /** The parts of state worth keeping between visits. */
 const SAVED_KEYS = [
-  'streakDays',
   'sparks',
   'xp',
   'phoneFreeByDay',
@@ -320,11 +346,11 @@ function reducer(state: State, action: Action): State {
       return { ...state, goals: [...state.goals, goal], message: 'New goal set. Mimo believes in you!' };
     }
     case 'deleteGoal':
-      return { ...state, goals: state.goals.filter((g) => g.id !== action.id) };
+      return { ...state, goals: state.goals.filter((g) => g.id !== action.id), message: 'Goal deleted.' };
     case 'setFocusing':
       return { ...state, focusing: action.focusing };
     case 'playMiniGame': {
-      const cost = 10;
+      const cost = MINI_GAME_COST;
       if (state.sparks < cost) {
         return {
           ...state,
@@ -332,14 +358,7 @@ function reducer(state: State, action: Action): State {
         };
       }
 
-      const moodGain = Math.min(25, 5 + action.score * 3);
-      const energyLoss = Math.min(12, 2 + action.score);
-      const hungerLoss = Math.min(10, action.score);
-      const { stats, deltas } = applyEffect(state.stats, {
-        mood: moodGain,
-        energy: -energyLoss,
-        hunger: -hungerLoss,
-      });
+      const { stats, deltas } = applyEffect(state.stats, miniGameEffect(action.score));
 
       return {
         ...state,
@@ -400,8 +419,11 @@ function reducer(state: State, action: Action): State {
     }
     case 'clearFeedback':
       return { ...state, deltas: {}, message: null };
-    case 'load':
-      return action.state;
+    case 'load': {
+      // Older saves stored a fixed demo streak; it's now worked out from real data.
+      const { streakDays: _old, ...rest } = action.state as State & { streakDays?: number };
+      return rest;
+    }
     case 'buy': {
       const item = SHOP.find((i) => i.id === action.id);
       if (!item || state.owned.includes(item.id)) return state;
@@ -436,6 +458,19 @@ function reducer(state: State, action: Action): State {
   }
 }
 
+/**
+ * Phone-free streak: days in a row (counting back from today) with at least one
+ * phone-free session or kept goal. Today only breaks the streak once it's over, so
+ * a fresh morning doesn't show 0. Week-scoped, like the rest of the saved data.
+ */
+export function phoneFreeStreak(phoneFreeByDay: number[], goals: Goal[]) {
+  const today = todayIndex();
+  const active = (i: number) => phoneFreeByDay[i] > 0 || goals.some((g) => g.week[i] === 'done');
+  let streak = active(today) ? 1 : 0;
+  for (let i = today - 1; i >= 0 && active(i); i--) streak++;
+  return streak;
+}
+
 /** "Rest with Mimo" goals a session of this length would complete today. */
 export function restGoalsKeptBy(goals: Goal[], minutes: number) {
   return goals.filter((g) => g.kind === 'rest' && isScheduledToday(g) && todayStatus(g) !== 'done' && minutes >= g.minutes);
@@ -446,6 +481,8 @@ type PetContextValue = State & {
   stage: string;
   nextLevel: (typeof LEVELS)[number] | undefined;
   doRitual: (id: RitualId, snack?: SnackId) => void;
+  /** Days in a row with phone-free time or a kept goal (see phoneFreeStreak). */
+  streakDays: number;
   checkIn: (id: string, status: 'done' | 'skipped') => void;
   undoCheckIn: (id: string) => void;
   saveGoal: (draft: GoalDraft) => void;
@@ -534,6 +571,7 @@ export function PetProvider({ userId, petName, children }: PetProviderProps) {
       name: petName,
       phoneFreeMinutes: state.phoneFreeByDay[todayIndex()],
       giftAvailable: state.lastGiftDay !== todayKey(),
+      streakDays: phoneFreeStreak(state.phoneFreeByDay, state.goals),
       buyItem,
       equipItem,
       claimGift,
@@ -577,12 +615,12 @@ export function usePet() {
   return value;
 }
 
-/** Word describing a stat level, e.g. "Mood: Joyful". */
+/** Word describing a stat level, e.g. "Happiness: Joyful". */
 export function describeStat(key: StatKey, value: number) {
   const words: Record<StatKey, [string, string, string]> = {
     mood: ['Joyful', 'Content', 'Lonely'],
     energy: ['Well-Rested', 'Okay', 'Sleepy'],
-    hunger: ['Satisfied', 'Peckish', 'Hungry'],
+    hunger: ['Full', 'Peckish', 'Hungry'],
   };
   const [high, mid, low] = words[key];
   return value >= 70 ? high : value >= 40 ? mid : low;
@@ -598,10 +636,13 @@ export function overallStatus(stats: Stats) {
 
 export type BearMood = 'joyful' | 'calm' | 'sad' | 'sleepy';
 
-/** Facial expression for the bear, driven by its lowest need. */
+/**
+ * Facial expression for the bear, driven by the same lowest need the speech bubble talks
+ * about (DP6: Mimo asked for a snack while looking sleepy). Only low energy looks sleepy.
+ */
 export function bearMood(stats: Stats): BearMood {
-  if (stats.energy < 40) return 'sleepy';
-  if (stats.mood < 40 || stats.hunger < 30) return 'sad';
+  const lowest = (Object.keys(stats) as StatKey[]).reduce((a, b) => (stats[a] <= stats[b] ? a : b));
+  if (stats[lowest] < 50) return lowest === 'energy' ? 'sleepy' : 'sad';
   if (stats.mood >= 85) return 'joyful';
   return 'calm';
 }
@@ -618,12 +659,12 @@ export function currentNeed(stats: Stats): Need {
   const lowest = (Object.keys(stats) as StatKey[]).reduce((a, b) => (stats[a] <= stats[b] ? a : b));
   if (stats[lowest] < 50) {
     if (lowest === 'energy') {
-      return { says: "I'm so sleepy… will you put your phone down and rest with me?", action: 'rest', cta: 'Rest together' };
+      return { says: "I'm so sleepy… will you put your phone down and rest with me?", action: 'rest', cta: 'Put phone down & rest together' };
     }
     if (lowest === 'hunger') {
-      return { says: 'My tummy is rumbling… could we earn sparks for a snack?', action: 'feed', cta: 'Feed Mimo' };
+      return { says: 'My tummy is rumbling… could we earn sparks for a snack?', action: 'feed', cta: 'Feed Mimo a snack' };
     }
-    return { says: 'I missed you! Can we play for a bit?', action: 'play', cta: 'Play together' };
+    return { says: 'I missed you! Can we play for a bit?', action: 'play', cta: 'Play the yarn-toss game' };
   }
   return {
     says: 'I feel cozy! Every phone-free minute helps me grow.',

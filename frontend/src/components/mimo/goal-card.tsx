@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { HighlightTitle } from '@/components/mimo/highlight-title';
 import { HandFonts, Palette, Pastel } from '@/constants/theme';
 import {
   DAY_LETTERS,
@@ -14,6 +13,7 @@ import {
   todayStatus,
 } from '@/state/goals';
 import { usePet } from '@/state/pet';
+import { TARGET_GLOW, useTutorial } from '@/state/tutorial';
 
 type Props = {
   goal: Goal;
@@ -37,13 +37,19 @@ export function GoalCard({ goal, compact }: Props) {
       <View style={styles.top}>
         <View style={styles.titleBlock}>
           {/* A kept goal gets the sparks-yellow highlighter, like ticking it off a list. */}
-          <HighlightTitle on={status === 'done'} header={false} textStyle={styles.title}>
-            {goal.title}
-          </HighlightTitle>
+          {/* Inline background so the highlight follows every line of a wrapped title (DP6). */}
+          <Text style={styles.title}>
+            <Text style={status === 'done' ? styles.titleKept : undefined}>{goal.title}</Text>
+          </Text>
           <Text style={styles.line}>{describeGoal(goal)}</Text>
         </View>
-        <Pressable onPress={edit} hitSlop={8} accessibilityLabel={`Edit ${goal.title}`} style={styles.editButton}>
-          <Text style={styles.editText}>Edit</Text>
+        <Pressable
+          onPress={edit}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit or delete ${goal.title}`}
+          style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}>
+          <Text style={styles.editText}>✎ Edit</Text>
         </Pressable>
       </View>
 
@@ -52,7 +58,7 @@ export function GoalCard({ goal, compact }: Props) {
         {goal.time != null && <Tag label={formatTime(goal.time)} />}
         <Tag label={`+${goal.reward} sparks`} sparks />
         {!!goal.personalReward && <Tag label={`+ ${goal.personalReward}`} />}
-        {goal.streak > 0 && <Tag label={`${goal.streak}-day streak`} ink />}
+        {goal.streak > 0 && <Tag label={`${goal.streak} in a row`} />}
       </View>
 
       {!compact && !!goal.why && <Text style={styles.why}>“{goal.why}”</Text>}
@@ -64,7 +70,13 @@ export function GoalCard({ goal, compact }: Props) {
 }
 
 function CheckIn({ goal }: { goal: Goal }) {
-  const { checkIn, undoCheckIn } = usePet();
+  const { checkIn: rawCheckIn, undoCheckIn } = usePet();
+  const { track, isTarget } = useTutorial();
+  const checkIn = (id: string, status: 'done' | 'skipped') => {
+    rawCheckIn(id, status);
+    track('checkin');
+  };
+  const glow = isTarget('checkin') && TARGET_GLOW;
   const status = todayStatus(goal);
 
   if (status === 'done') {
@@ -101,7 +113,8 @@ function CheckIn({ goal }: { goal: Goal }) {
   if (goal.kind === 'rest') {
     return (
       <Pressable
-        onPress={() => router.push('/focus')}
+        // Open the timer at this goal's own length so the session can actually keep it (DP6).
+        onPress={() => router.push({ pathname: '/focus', params: { minutes: String(goal.minutes), goal: goal.id } })}
         accessibilityRole="button"
         accessibilityLabel={`Start a ${goal.minutes} minute session`}
         style={({ pressed }) => [styles.primary, pressed && styles.pressed]}>
@@ -116,13 +129,13 @@ function CheckIn({ goal }: { goal: Goal }) {
         onPress={() => checkIn(goal.id, 'done')}
         accessibilityRole="button"
         accessibilityLabel="I did it"
-        style={({ pressed }) => [styles.primary, styles.flex, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.primary, styles.flex, glow, pressed && styles.pressed]}>
         <Text style={styles.primaryText}>I did it ✓</Text>
       </Pressable>
       <Pressable
         onPress={() => checkIn(goal.id, 'skipped')}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.secondary, glow, pressed && styles.pressed]}>
         <Text style={styles.secondaryText}>Not today</Text>
       </Pressable>
     </View>
@@ -133,7 +146,8 @@ function CheckIn({ goal }: { goal: Goal }) {
 function WeekDots({ goal }: { goal: Goal }) {
   const today = todayIndex();
   return (
-    <View style={styles.week}>
+    <View style={styles.weekWrap}>
+      <View style={styles.week}>
       {DAY_LETTERS.map((letter, i) => {
         const status = goal.week[i];
         const on = goal.days[i];
@@ -155,14 +169,19 @@ function WeekDots({ goal }: { goal: Goal }) {
           </View>
         );
       })}
+      </View>
     </View>
   );
 }
 
-function Tag({ label, ink, sparks }: { label: string; ink?: boolean; sparks?: boolean }) {
+/**
+ * Read-only label. Deliberately flat (no border, no shadow, regular weight) so it
+ * never looks like the outlined/filled buttons on the same card (DP6).
+ */
+function Tag({ label, sparks }: { label: string; sparks?: boolean }) {
   return (
-    <View style={[styles.tag, sparks && styles.tagSparks, ink && styles.tagInk]}>
-      <Text style={[styles.tagText, ink && styles.tagTextInk]}>{label}</Text>
+    <View style={[styles.tag, sparks && styles.tagSparks]}>
+      <Text style={styles.tagText}>{label}</Text>
     </View>
   );
 }
@@ -187,8 +206,11 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: HandFonts.bold,
     fontSize: 20,
-    lineHeight: 22,
+    lineHeight: 24,
     color: Palette.ink,
+  },
+  titleKept: {
+    backgroundColor: Pastel.butter,
   },
   line: {
     fontFamily: HandFonts.regular,
@@ -196,12 +218,13 @@ const styles = StyleSheet.create({
     color: Palette.ink,
   },
   editButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
     borderWidth: 2,
     borderColor: Palette.ink,
     backgroundColor: Palette.white,
+    boxShadow: '2px 2px 0px #1A1A1A',
   },
   editText: {
     fontFamily: HandFonts.bold,
@@ -216,24 +239,16 @@ const styles = StyleSheet.create({
   tag: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Palette.ink,
-    backgroundColor: Palette.white,
+    borderRadius: 6,
+    backgroundColor: Palette.shade,
   },
   tagSparks: {
     backgroundColor: Pastel.butter,
   },
-  tagInk: {
-    backgroundColor: Palette.ink,
-  },
   tagText: {
-    fontFamily: HandFonts.bold,
-    fontSize: 13,
+    fontFamily: HandFonts.regular,
+    fontSize: 15,
     color: Palette.ink,
-  },
-  tagTextInk: {
-    color: Palette.white,
   },
   why: {
     fontFamily: HandFonts.regular,
@@ -241,6 +256,9 @@ const styles = StyleSheet.create({
     color: Palette.ink,
   },
 
+  weekWrap: {
+    gap: 6,
+  },
   week: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -282,7 +300,7 @@ const styles = StyleSheet.create({
   },
   dayLetter: {
     fontFamily: HandFonts.regular,
-    fontSize: 13,
+    fontSize: 14,
     color: Palette.ink,
   },
   dayLetterToday: {
@@ -302,7 +320,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 10,
     borderRadius: 20,
+    borderWidth: 2,
+    borderColor: Palette.ink,
     backgroundColor: Palette.ink,
+    boxShadow: '2px 2px 0px #696865',
   },
   primaryText: {
     fontFamily: HandFonts.bold,
@@ -317,6 +338,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: Palette.ink,
     backgroundColor: Palette.white,
+    boxShadow: '2px 2px 0px #1A1A1A',
   },
   secondaryText: {
     fontFamily: HandFonts.bold,

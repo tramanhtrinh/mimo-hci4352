@@ -97,7 +97,7 @@ const styles = StyleSheet.create({
   },
   loadingLabel: {
     fontFamily: HandFonts.bold,
-    fontSize: 13,
+    fontSize: 14,
     letterSpacing: 1,
     color: Palette.ink,
   },

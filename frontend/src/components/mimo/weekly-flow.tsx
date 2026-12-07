@@ -14,6 +14,7 @@ import {
   weekDates,
 } from '@/state/goals';
 import { usePet } from '@/state/pet';
+import { TARGET_GLOW, useTutorial } from '@/state/tutorial';
 
 /**
  * Weekly Flow: this week as a calendar strip. Tap a day to see the goals
@@ -21,6 +22,7 @@ import { usePet } from '@/state/pet';
  */
 export function WeeklyFlow() {
   const { goals } = usePet();
+  const { isTarget, track } = useTutorial();
   const today = todayIndex();
   const [selected, setSelected] = useState(today);
   const dates = weekDates();
@@ -29,7 +31,7 @@ export function WeeklyFlow() {
   const dayTitle = selected === today ? 'Today' : `${DAY_NAMES[selected]} ${dates[selected].getDate()}`;
 
   return (
-    <View style={styles.card}>
+    <View style={[styles.card, isTarget('weekly-flow') && TARGET_GLOW]}>
       <View style={styles.header}>
         <Text style={styles.title}>Weekly Flow</Text>
         <Text style={styles.month}>
@@ -45,7 +47,10 @@ export function WeeklyFlow() {
           return (
             <Pressable
               key={i}
-              onPress={() => setSelected(i)}
+              onPress={() => {
+                setSelected(i);
+                track('flow-day');
+              }}
               role="tab"
               aria-selected={isSelected}
               accessibilityLabel={`${DAY_NAMES[i]} ${date.getDate()}${hasPlans ? ', has plans' : ''}`}
@@ -74,25 +79,38 @@ export function WeeklyFlow() {
         </View>
       ) : (
         planned.map((goal) => (
-          <FlowItem key={goal.id} goal={goal} status={selected <= today ? goal.week[selected] : null} />
+          <FlowItem
+            key={goal.id}
+            goal={goal}
+            status={goal.week[selected]}
+            when={selected < today ? 'past' : selected === today ? 'today' : 'future'}
+          />
         ))
       )}
     </View>
   );
 }
 
-function FlowItem({ goal, status }: { goal: Goal; status: DayStatus }) {
+/** Words, not just a symbol, for each check-in state (DP6: "✓" and "–" weren't explained). */
+function statusText(status: DayStatus, when: 'past' | 'today' | 'future') {
+  if (status === 'done') return '✓ Kept';
+  if (status === 'skipped') return '– Not today';
+  if (when === 'today') return 'To do';
+  if (when === 'past') return 'No check-in';
+  return null;
+}
+
+/**
+ * One planned goal. Read-only: tapping the row no longer opens the editor (DP6: peers
+ * landed in the editor by accident while browsing the week). Editing has its own button.
+ */
+function FlowItem({ goal, status, when }: { goal: Goal; status: DayStatus; when: 'past' | 'today' | 'future' }) {
   const timed = goal.time != null;
   const edit = () => router.push({ pathname: '/goal-editor', params: { id: goal.id } });
+  const label = statusText(status, when);
 
   return (
-    <Pressable
-      onPress={edit}
-      accessibilityLabel={`${timeLabel(goal)}: ${goal.title}. Tap to edit.`}
-      style={({ pressed }) => [
-        styles.item,
-        pressed && styles.pressed,
-      ]}>
+    <View accessible={false} style={styles.item}>
       <View style={[styles.timePill, !timed && styles.timePillLoose]}>
         <Text style={[styles.timeText, !timed && styles.timeTextLoose]} numberOfLines={1}>
           {timeLabel(goal)}
@@ -104,12 +122,22 @@ function FlowItem({ goal, status }: { goal: Goal; status: DayStatus }) {
           {goal.personalReward ? `${describeGoal(goal)} · ${goal.personalReward}` : describeGoal(goal)}
         </Text>
       </View>
-      {status && (
-        <View style={[styles.statusBadge, status === 'done' && styles.statusDone]}>
-          <Text style={styles.status}>{status === 'done' ? '✓' : '–'}</Text>
-        </View>
-      )}
-    </Pressable>
+      <View style={styles.side}>
+        {label && (
+          <View style={[styles.statusBadge, status === 'done' && styles.statusDone]}>
+            <Text style={styles.status}>{label}</Text>
+          </View>
+        )}
+        <Pressable
+          onPress={edit}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${goal.title}`}
+          style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}>
+          <Text style={styles.editText}>✎ Edit</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -164,7 +192,7 @@ const styles = StyleSheet.create({
   },
   dayName: {
     fontFamily: HandFonts.regular,
-    fontSize: 13,
+    fontSize: 14,
     color: Palette.ink,
   },
   dayNum: {
@@ -193,15 +221,14 @@ const styles = StyleSheet.create({
     fontSize: 17,
     color: Palette.muted,
   },
+  // Flat paper row (no ink border) so it doesn't read as a big button.
   item: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     padding: 10,
     borderRadius: 18,
-    borderWidth: 2,
-    borderColor: Palette.ink,
-    backgroundColor: Palette.white,
+    backgroundColor: Palette.paper,
   },
   timePill: {
     minWidth: 76,
@@ -239,21 +266,35 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Palette.ink,
   },
+  side: {
+    alignItems: 'flex-end',
+    gap: 6,
+  },
   statusBadge: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: Palette.shade,
   },
   statusDone: {
-    borderWidth: 2,
-    borderColor: Palette.ink,
     backgroundColor: Pastel.butter,
   },
   status: {
     fontFamily: HandFonts.bold,
-    fontSize: 20,
+    fontSize: 14,
+    color: Palette.ink,
+  },
+  editButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: Palette.ink,
+    backgroundColor: Palette.white,
+  },
+  editText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 14,
     color: Palette.ink,
   },
   empty: {

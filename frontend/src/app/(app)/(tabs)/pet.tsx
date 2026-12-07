@@ -18,27 +18,34 @@ import { HatchedProgress } from '@/components/mimo/hatched-progress';
 import { HighlightTitle } from '@/components/mimo/highlight-title';
 import { MimoPet } from '@/components/mimo/mimo-pet';
 import { SparksPill } from '@/components/mimo/sparks-pill';
+import { TutorialSpacer } from '@/components/mimo/tutorial-coach';
 import { HandFonts, Palette, Pastel } from '@/constants/theme';
 import {
   currentNeed,
   describeStat,
   levelFor,
+  MINI_GAME_COST,
   overallStatus,
   type Ritual,
   type RitualId,
   RITUALS,
   SNACKS,
+  type SnackId,
+  STAT_HELP,
+  STAT_LABELS,
   type StatKey,
   usePet,
 } from '@/state/pet';
+import { TARGET_GLOW, useTutorial } from '@/state/tutorial';
 
 type IconComponent = ComponentType<{ size?: number; color?: string }>;
 
 const VITALS: { key: StatKey; label: string; Icon: IconComponent }[] = [
-  { key: 'mood', label: 'Mood', Icon: SmileIcon },
-  { key: 'energy', label: 'Energy', Icon: BoltIcon },
-  { key: 'hunger', label: 'Hunger', Icon: AppleIcon },
+  { key: 'mood', label: STAT_LABELS.mood, Icon: SmileIcon },
+  { key: 'energy', label: STAT_LABELS.energy, Icon: BoltIcon },
+  { key: 'hunger', label: STAT_LABELS.hunger, Icon: AppleIcon },
 ];
+
 
 const RITUAL_ICONS: Record<RitualId, IconComponent> = {
   rest: ZzzIcon,
@@ -66,7 +73,9 @@ export default function PetScreen() {
           <View style={styles.growth}>
             <HatchedProgress value={growth} duration={900} color={Pastel.butter} />
             <Text style={styles.growthText}>
-              {nextLevel ? `${nextLevel.xp - xp} growth to ${nextLevel.stage} · earned with phone-free time` : 'fully grown'}
+              {nextLevel
+                ? `${nextLevel.xp - xp} growth points to ${nextLevel.stage} · 2 points per phone-free minute`
+                : 'fully grown'}
             </Text>
           </View>
         </View>
@@ -79,6 +88,7 @@ export default function PetScreen() {
         </View>
 
         <CareRituals />
+        <TutorialSpacer />
       </ScrollView>
     </SafeAreaView>
   );
@@ -151,10 +161,18 @@ function VitalHarmony() {
         <View style={styles.iconBadge}>
           <HeartIcon size={16} />
         </View>
-        <Text style={styles.vitalsTitle}>Vital Harmony</Text>
+        <Text style={styles.vitalsTitle}>Mimo&apos;s needs</Text>
         <View style={styles.statusPill}>
           <Text style={styles.statusText}>{overallStatus(stats)}</Text>
         </View>
+        <Pressable
+          onPress={() => router.push('/help')}
+          accessibilityRole="button"
+          accessibilityLabel="How Mimo's needs work"
+          hitSlop={8}
+          style={({ pressed }) => [styles.helpButton, pressed && styles.helpPressed]}>
+          <Text style={styles.helpText}>?</Text>
+        </Pressable>
       </View>
       <View style={styles.dashedRule} />
 
@@ -180,6 +198,7 @@ function VitalHarmony() {
               <Text style={styles.vitalValue}>{stats[key]}%</Text>
             </View>
             <HatchedProgress value={stats[key] / 100} duration={700} color={Pastel.blush} />
+            <Text style={styles.vitalHelp}>{STAT_HELP[key]}</Text>
           </View>
         );
       })}
@@ -192,7 +211,7 @@ function CareRituals() {
 
   return (
     <View style={styles.rituals}>
-      <HighlightTitle textStyle={styles.sectionTitle}>Care Rituals</HighlightTitle>
+      <HighlightTitle textStyle={styles.sectionTitle}>Care for Mimo</HighlightTitle>
       <Text style={styles.sectionHint}>Phone-free time earns sparks. Spend them on Mimo.</Text>
       {RITUALS.map((ritual) => (
         <View key={ritual.id} style={styles.ritualGroup}>
@@ -204,29 +223,58 @@ function CareRituals() {
   );
 }
 
-/** Choose which snack to give Mimo. */
+/**
+ * Choose a snack, then confirm. Picking alone no longer spends sparks (DP6: peers fed Mimo
+ * by accident while browsing the snacks), and the cost is restated on the confirm button.
+ */
 function SnackPicker({ cost, onClose }: { cost: number; onClose: () => void }) {
   const { doRitual, sparks } = usePet();
-  const affordable = sparks >= cost;
+  const { track } = useTutorial();
+  const [chosen, setChosen] = useState<SnackId | null>(null);
+  const snack = SNACKS.find((s) => s.id === chosen);
 
   return (
     <View style={styles.snackPanel}>
       <Text style={styles.snackTitle}>Pick a snack</Text>
+      <Text style={styles.snackHint}>
+        Every snack gives +20 fullness and +5 happiness for {cost} sparks. You have {sparks}.
+      </Text>
       <View style={styles.snackRow}>
-        {SNACKS.map((snack) => (
-          <Pressable
-            key={snack.id}
-            disabled={!affordable}
-            onPress={() => {
-              doRitual('feed', snack.id);
-              onClose();
-            }}
-            accessibilityLabel={`Feed ${snack.name}`}
-            style={({ pressed }) => [styles.snack, !affordable && styles.snackOff, pressed && styles.ritualPressed]}>
-            <Text style={styles.snackEmoji}>{snack.emoji}</Text>
-            <Text style={styles.snackName}>{snack.name}</Text>
-          </Pressable>
-        ))}
+        {SNACKS.map((s) => {
+          const selected = s.id === chosen;
+          return (
+            <Pressable
+              key={s.id}
+              onPress={() => setChosen(s.id)}
+              role="radio"
+              aria-checked={selected}
+              accessibilityLabel={s.name}
+              style={({ pressed }) => [styles.snack, selected && styles.snackSelected, pressed && styles.ritualPressed]}>
+              <Text style={styles.snackEmoji}>{s.emoji}</Text>
+              <Text style={styles.snackName}>{s.name}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={styles.snackActions}>
+        <Pressable onPress={onClose} accessibilityRole="button" hitSlop={8} style={styles.snackCancel}>
+          <Text style={styles.snackCancelText}>Cancel</Text>
+        </Pressable>
+        <Pressable
+          disabled={!snack}
+          onPress={() => {
+            if (!snack) return;
+            doRitual('feed', snack.id);
+            track('feed');
+            onClose();
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !snack }}
+          style={({ pressed }) => [styles.snackConfirm, !snack && styles.disabled, pressed && styles.pressed]}>
+          <Text style={styles.snackConfirmText}>
+            {snack ? `Feed ${snack.name} · −${cost} sparks` : 'Choose a snack first'}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -234,12 +282,18 @@ function SnackPicker({ cost, onClose }: { cost: number; onClose: () => void }) {
 
 function RitualCard({ ritual, onFeed }: { ritual: Ritual; onFeed: () => void }) {
   const { doRitual, sparks } = usePet();
+  const { isTarget } = useTutorial();
   const Icon = RITUAL_ICONS[ritual.id];
-  const affordable = sparks >= ritual.cost;
+  const cost = ritual.id === 'play' ? MINI_GAME_COST : ritual.cost;
+  const affordable = sparks >= cost;
   const featured = ritual.id === 'rest';
 
+  // Can't afford it: the card is visibly disabled and says how to earn more, instead of
+  // letting the user start (or finish a whole game) and only then refusing (DP6).
   return (
     <Pressable
+      disabled={!affordable}
+      accessibilityState={{ disabled: !affordable }}
       onPress={() =>
         featured
           ? router.push('/focus')
@@ -249,8 +303,13 @@ function RitualCard({ ritual, onFeed }: { ritual: Ritual; onFeed: () => void }) 
               ? router.push('/play')
               : doRitual(ritual.id)
       }
-      accessibilityLabel={ritual.title}
-      style={({ pressed }) => [styles.ritual, pressed && styles.ritualPressed]}>
+      accessibilityLabel={affordable ? ritual.title : `${ritual.title}, needs ${cost - sparks} more sparks`}
+      style={({ pressed }) => [
+        styles.ritual,
+        !affordable && styles.ritualDisabled,
+        isTarget(`ritual:${ritual.id}`) && TARGET_GLOW,
+        pressed && styles.ritualPressed,
+      ]}>
       <View style={styles.ritualIcon}>
         <Icon size={24} />
       </View>
@@ -262,17 +321,21 @@ function RitualCard({ ritual, onFeed }: { ritual: Ritual; onFeed: () => void }) 
           </View>
         </View>
         <Text style={styles.ritualDescription}>{ritual.description}</Text>
-        {ritual.cost > 0 && (
+        {cost > 0 && (
           <Text style={[styles.ritualCost, !affordable && styles.ritualCostShort]}>
             {affordable
-              ? `costs ${ritual.cost} sparks`
-              : `${ritual.cost - sparks} more sparks needed. Try phone-free time!`}
+              ? `costs ${cost} sparks`
+              : `Needs ${cost - sparks} more sparks. Rest together to earn some!`}
           </Text>
         )}
       </View>
-      <View style={styles.goButton}>
-        <ChevronRight />
-      </View>
+      {affordable ? (
+        <View style={styles.goButton}>
+          <ChevronRight />
+        </View>
+      ) : (
+        <Text style={styles.lockText}>🔒</Text>
+      )}
     </Pressable>
   );
 }
@@ -442,13 +505,36 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Flat rows: no border or fill, so they read as information, not buttons (DP6).
   vitalRow: {
-    gap: 8,
-    padding: 12,
-    borderRadius: 16,
+    gap: 6,
+    paddingVertical: 4,
+  },
+  vitalHelp: {
+    fontFamily: HandFonts.regular,
+    fontSize: 14,
+    lineHeight: 17,
+    color: Palette.muted,
+  },
+  helpButton: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 2,
     borderColor: Palette.ink,
-    backgroundColor: Palette.paper,
+    backgroundColor: Palette.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: `2px 2px 0px ${Palette.ink}`,
+  },
+  helpPressed: {
+    opacity: 0.6,
+  },
+  helpText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 18,
+    lineHeight: 20,
+    color: Palette.ink,
   },
   vitalTop: {
     flexDirection: 'row',
@@ -471,7 +557,7 @@ const styles = StyleSheet.create({
   },
   deltaText: {
     fontFamily: HandFonts.bold,
-    fontSize: 13,
+    fontSize: 14,
     color: Palette.ink,
   },
   vitalValue: {
@@ -511,6 +597,15 @@ const styles = StyleSheet.create({
     backgroundColor: Palette.white,
     ...hardShadow,
   },
+  ritualDisabled: {
+    backgroundColor: Palette.paper,
+    borderColor: Palette.muted,
+    boxShadow: 'none',
+    opacity: 0.75,
+  },
+  lockText: {
+    fontSize: 20,
+  },
   ritualPressed: {
     transform: [{ translateX: 2 }, { translateY: 2 }],
     boxShadow: `2px 2px 0px ${Palette.ink}`,
@@ -540,24 +635,23 @@ const styles = StyleSheet.create({
     fontSize: 19,
     color: Palette.ink,
   },
+  // Flat, borderless label (DP6: the old outlined/ink pills looked like buttons).
   effectPill: {
     paddingHorizontal: 8,
     paddingVertical: 2,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: Palette.ink,
-    backgroundColor: Palette.paper,
+    borderRadius: 6,
+    backgroundColor: Palette.shade,
   },
   effectPillInk: {
-    backgroundColor: Palette.ink,
+    backgroundColor: Pastel.butter,
   },
   effectText: {
     fontFamily: HandFonts.bold,
-    fontSize: 13,
+    fontSize: 14,
     color: Palette.ink,
   },
   effectTextInk: {
-    color: Palette.white,
+    color: Palette.ink,
   },
   ritualDescription: {
     fontFamily: HandFonts.regular,
@@ -572,7 +666,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: Pastel.butter,
     fontFamily: HandFonts.bold,
-    fontSize: 13,
+    fontSize: 14,
     color: Palette.ink,
   },
   ritualCostShort: {
@@ -611,8 +705,48 @@ const styles = StyleSheet.create({
     borderColor: Palette.ink,
     backgroundColor: Palette.paper,
   },
-  snackOff: {
+  snackSelected: {
+    backgroundColor: Pastel.butter,
+    borderWidth: 3,
+  },
+  snackHint: {
+    marginTop: -6,
+    fontFamily: HandFonts.regular,
+    fontSize: 15,
+    color: Palette.muted,
+  },
+  snackActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  snackCancel: {
+    paddingHorizontal: 6,
+    paddingVertical: 8,
+  },
+  snackCancelText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 16,
+    color: Palette.ink,
+    textDecorationLine: 'underline',
+  },
+  snackConfirm: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: Palette.ink,
+  },
+  snackConfirmText: {
+    fontFamily: HandFonts.bold,
+    fontSize: 16,
+    color: Palette.white,
+  },
+  disabled: {
     opacity: 0.4,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   snackEmoji: {
     fontSize: 30,

@@ -61,7 +61,7 @@ function ProfileCard() {
       <Text style={styles.since}>Member since {since}</Text>
       <View style={styles.stats}>
         <Stat value={`Lv ${level}`} label={`${petName} the ${stage}`} />
-        <Stat value={`${streakDays}`} label="day streak" />
+        <Stat value={`${streakDays}`} label="day phone-free streak" />
         <Stat value={`${sparks}`} label="sparks" highlight />
       </View>
     </View>
