@@ -4,6 +4,8 @@ mimo is a mobile app prototype (HCI 4352) that helps people use their phone less
 
 The prototype is built with **React Native + Expo** and runs in a **web browser** (best viewed at phone size) or on a phone through the **Expo Go** app.
 
+**Try it live (no install needed):** https://tramanhtrinh.github.io/mimo-hci4352/. Open it on your phone or in a phone-sized browser window, then tap **Try the demo account**.
+
 demo video: https://youtu.be/N48mhrgehQY
 
 ---
@@ -206,7 +208,3 @@ frontend/src/
   components/mimo/     Mimo's illustrations, cards, nav bar, toast, tour quest card, form parts
   state/               Accounts, pet/sparks logic, goals, shop, sample usage data, interactive tour
 ```
-
-Screenshots of the app are in [`screenshots/`](screenshots/).
-
-The changes made for DP6 in response to the peer heuristic evaluation are listed in [`CHANGELOG-DP6.md`](CHANGELOG-DP6.md).
