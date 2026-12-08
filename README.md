@@ -73,15 +73,18 @@ Accounts are **simulated**. They are saved only in this browser or on this devic
 **The idea in one line:** put your phone down and Mimo gets rested; keep your goals and you earn **sparks**; spend the sparks on caring for Mimo.
 
 - **Sparks** are the currency. You earn them with phone-free time (2 per minute), by keeping goals (the reward you chose for each goal) and with a daily +5 gift.
-- **Mimo's needs** are Mood (happiness), Energy and Hunger. They drift down slowly while the app is open, about 1% every 20 seconds, but not during a phone-free session. When one drops below 50%, Mimo asks for help on the Home and Pet screens.
-- **Growth** comes from phone-free minutes. Mimo grows through five stages: Seed, Bud, Sprout, Bloom and Blossom.
+- **Mimo's needs** are **Happiness, Energy and Fullness**, each from 0 to 100%. These names are the same on every screen. They drift down slowly while the app is open, about 1% every 20 seconds, but not during a phone-free session. When one drops below 50%, Mimo asks for help, and its face matches that need: sleepy when tired, sad when hungry or lonely.
+- **Growth points** come only from phone-free minutes (2 per minute). Mimo grows through five stages: Seed (0), Bud (60), Sprout (120), Bloom (220) and Blossom (360).
+- **Phone-free streak:** the number of days in a row with at least one phone-free session or kept goal. Today only breaks it once the day is over.
+- **Interactive tour.** New accounts see a **New here?** card on Home: tap **Start the tour** to learn the three main tasks (**1. Care for Mimo**, **2. Set a goal**, **3. Build a routine**) by actually doing them, like the opening quests of a game. A quest card above the tab bar shows the current step, and the tab or button to tap glows yellow. A step finishes when you do it (for example, feeding Mimo or saving a goal); explanation steps have **Next**. Every step has **Skip step**, **✕ Exit** leaves the tour, and finishing a task shows **Task complete! 🎉** with **Next task →**.
+- **Help** (the **?** button on Home and next to Mimo's needs, or **All the details** on Rewards) lists the three tour tasks, which you can start or replay (✓ once done), plus five short essentials about sparks, needs, goals and streaks.
 
-The app has five tabs along the bottom: **Home, Pet, Goals, Progress and Rewards**.
+The app has five tabs along the bottom: **Home, Pet, Goals, Progress and Rewards**. Every tab shows its icon and its name, and the current tab is filled in black. Confirmation messages, such as "New goal set" or "Goal deleted", pop up just above the tab bar.
 
 ### Home
 
-- The header shows your name, Mimo's streak and your spark balance. Tap the small bear at the top left to open **Account**.
-- The pet card shows what Mimo needs right now in a speech bubble, with a button that takes you to the right place: **Rest together** / **Start phone-free time** opens a phone-free session, and **Feed Mimo** / **Play together** opens the Pet tab. Below that are Mimo's level, growth bar, happiness and energy.
+- The header shows your name, your phone-free streak, your spark balance and the **?** help button. Tap the small bear at the top left to open **Account**.
+- The pet card shows what Mimo needs right now in a speech bubble, with one button that takes you to the right place: **Put phone down & rest together** opens a phone-free session, while **Feed Mimo a snack** and **Play the yarn-toss game** open the Pet tab. Below that are Mimo's level, growth points to the next stage, and its Happiness, Energy and Fullness.
 - **Phone-free today** tracks today's phone-free minutes against the 60-minute daily goal.
 - **Today's Mindful Goals** lists the goals scheduled for today, with check-in buttons. **View All →** opens the Goals tab.
 
@@ -89,66 +92,81 @@ The app has five tabs along the bottom: **Home, Pet, Goals, Progress and Rewards
 
 Open it from **Rest together** on Home or Pet, from **Start phone-free time** on Rewards, or from **Start a … min session** on a "Rest with Mimo" goal.
 
-1. Pick **5, 15 or 30 min**. The screen shows what Mimo will get (sparks, energy, growth).
-2. **Demo speed (1 min = 1 sec)** is **on by default**, so a session finishes in seconds for presentations. Turn it off for real-time minutes.
-3. Tap **Put phone down**. Mimo naps while a timer counts down.
-4. Leaving the app or switching browser tabs mid-session counts as a **peek**, and each peek costs 5 sparks.
-5. **Wake Mimo early** (tap twice to confirm) ends the session. Every minute still counts, but you get half the sparks.
-6. The summary shows what you earned, whether Mimo grew a level, and any "Rest with Mimo" goals the session completed. From there you can go spend sparks on the Pet tab or go back Home.
+1. Choose a length with **− / +** (5-minute steps, 5 to 180 min) or tap a quick pick (5, 10, 15, 30, 45, 60, 90 or 120). When you start from a "Rest with Mimo" goal, the timer is already set to that goal's length and tells you whether the session will count for the goal.
+2. The card shows what Mimo will get (sparks, energy, growth points) and **how it's tracked**: the timer runs while mimo stays open, leaving the app counts as a peek, and ending early halves the sparks.
+3. Sessions run in **real time**. The **demo account** also has a **Demo speed** switch (off by default) that makes 1 minute pass in 1 second, for class presentations. Accounts you create don't show it.
+4. Tap **Put phone down**. Mimo naps while a timer counts down. **← Cancel** (top left) leaves without starting.
+5. Leaving the app or switching browser tabs mid-session counts as a **peek**, and each peek costs 5 sparks.
+6. **Wake Mimo early** (tap twice to confirm) ends the session. Every minute still counts, but you get half the sparks.
+7. The summary shows what you earned, whether Mimo grew a stage, and any "Rest with Mimo" goals the session completed.
 
 ### Pet
 
-- See Mimo, its level and growth, and **Vital Harmony**: Mood, Energy and Hunger with an overall status (Thriving, Steady or Needs Care).
-- **Care Rituals:**
+- See Mimo, its level, growth points to the next stage, and **Mimo's needs**: Happiness, Energy and Fullness, with an overall status (Thriving, Steady or Needs Care). Under each bar is a line saying what raises it.
+- **Care for Mimo:**
   - **Rest Together** (free, earns sparks): starts a phone-free session.
-  - **Feed Snack** (15 sparks): pick an apple, cookie or rice ball. Gives +20 Hunger (fullness) and +5 Mood.
-  - **Play Mini-Game** (10 sparks): gives +15 Mood but uses some Energy and Hunger.
-- If you don't have enough sparks, the card tells you how many more you need.
+  - **Feed Snack** (15 sparks): pick an apple, cookie or rice ball, then tap **Feed … · −15 sparks** to confirm (or **Cancel**). This gives +20 Fullness and +5 Happiness.
+  - **Play Mini-Game** (10 sparks): opens the yarn-toss game.
+- A care option you can't afford is greyed out with a 🔒, says how many more sparks you need, and can't be tapped.
+
+### Yarn-toss mini-game
+
+- The yarn slides along a line across the top of the board, and the catch ring sits on that same line, right above Mimo. Tap **Catch it!** when the yarn is inside the ring. Each round lasts 15 seconds.
+- Before every round, **How to play** explains the steps and the cost (10 sparks, paid when the round ends), along with your balance. **Start** is disabled if you can't afford a round. Leaving mid-round with **← Quit (free)** costs nothing.
+- When the round ends, a **Game over** card shows your catches, the 10 sparks spent and how Happiness, Energy and Fullness changed. From there you can **Play again** or go **Back to Mimo**.
 
 ### Goals
 
-- **Weekly Flow** is a calendar strip for this week. Tap a day to see the goals planned for it, in time order, and tap a goal there to edit it.
-- **This week** shows how many scheduled check-ins you have kept so far.
+- **Today / This week so far** shows "*kept* of *scheduled*", plus how many of today's goals are still to check in. The Progress tab uses exactly the same count. A legend explains the week dots: ✓ kept, – not today, faded = not scheduled, bold ring = today.
+- **Weekly Flow** is a calendar strip for this week. Tap a day to see the goals planned for it, in time order. Each row has a status label (**✓ Kept**, **– Not today**, **To do** or **No check-in**) and its own **✎ Edit** button. Tapping the row itself doesn't open the editor.
 - **+ Create a goal** opens the goal editor.
-- Each goal card shows its schedule, time, spark reward, personal treat, streak, your reason ("why") and this week's check-ins (✓ kept, – missed).
+- Each goal card shows its schedule, time, spark reward, personal treat, "*n* in a row", your reason ("why") and this week's check-ins. Grey and yellow labels are information only. Outlined buttons with a shadow (**✎ Edit**, **Not today**) and black buttons (**I did it ✓**) are the things you can tap.
 - **Checking in** (only on days the goal is scheduled):
-  - **I did it ✓** gives the goal's sparks plus a mood boost, and adds 1 to the streak.
-  - **Not today** costs nothing. The streak just starts over. If you change your mind, tap **I did it after all**.
-  - "Rest with Mimo" goals don't have an "I did it" button. Instead, they are checked in automatically when you finish a session that is at least as long as the goal (sessions ended early don't count).
-- Tap **Edit** on any card to change or delete the goal.
+  - **I did it ✓** gives the goal's sparks plus a happiness boost, and adds 1 to "in a row". **Undo** takes it back.
+  - **Not today** costs nothing; "in a row" just starts over. If you change your mind, tap **I did it after all**.
+  - "Rest with Mimo" goals don't have an "I did it" button. **Start a … min session** opens the timer at the goal's length, and the goal is checked in automatically when a session at least that long finishes (sessions ended early don't count).
+- To delete a goal, tap **✎ Edit** and then **Delete goal** (twice) at the bottom of the editor.
 
 ### Creating or editing a goal
 
-Start from a template under **Start from an idea** (for example *No social before bed*, *Phone-free meals*, *Focused study* or *Game-day focus*), or build your own:
+The editor opens with a live preview and a reminder that goals are self-reported. Start from a template under **Start from an idea** (for example *No social before bed*, *Phone-free meals*, *Focused study* or *Game-day focus*), or build your own. If you've already typed something, picking a template asks **Replace what you've entered?** first.
 
-1. **Name your goal.**
+1. **Name your goal** (required). If you try to save without a name, the box turns red and the message appears right under it, and the screen scrolls back up to it. If another goal already has the same name, you'll see a warning.
 2. **What kind of goal?** *Stay off* (avoid apps for a while), *Limit to* (a daily budget) or *Rest with Mimo* (a phone-free session).
 3. **Which apps?** Social media, Video apps, Games or All apps. You can also pick specific apps, such as TikTok or YouTube.
 4. **When?** Before bed, After waking, During meals, While studying, Before practice, Before a game, or Any time.
 5. **Length**, from 10 minutes to 2 hours.
-6. **How often?** Every day, Weekdays, Weekends, or tap individual days.
-7. **What time?** (optional) This places the goal on the Weekly Flow. Use − / + to change it in 30-minute steps.
-8. **Your reward:** 10–50 sparks per kept day, plus an optional treat you promise yourself (for example "read a chapter").
-9. **Why it matters to you** (optional): Mimo shows this back to you on the goal card.
+6. **How often?** Every day, Weekdays, Weekends, or tap individual days (Su Mo Tu We Th Fr Sa).
+7. **Your reward:** 10 to 50 sparks per kept day.
+8. **▸ More options** (folded away unless the goal already uses them):
+   - **What time?** Pick the hour with − / +, the minute (:00, :15, :30 or :45) and AM/PM. The time places the goal on the Weekly Flow.
+   - **Treat yourself:** something you promise yourself for each kept day (for example "read a chapter").
+   - **Why it matters to you:** Mimo shows this back to you on the goal card.
 
-A live preview shows the goal in plain English, and Mimo gives a tip if a goal looks hard to keep. Tap **Set this goal** (or **Save changes**). A goal needs a name and at least one day before it can be saved. To delete a goal, open it and tap **Delete goal** twice.
+Mimo gives a tip if a goal looks hard to keep. Tap **Set this goal** (or **Save changes**). **← Cancel** leaves; if you've changed anything it first asks **Discard your changes?**. When editing, **Delete goal** needs a second tap to confirm.
 
 ### Progress
 
-- **This week:** a bar chart of phone-free minutes per day, with the daily goal line.
-- **Your phone use:** a sample week of screen time by category and top apps, plus your peak usage time. **Make a goal for this** opens the goal editor already filled in for your biggest habit. *These screen-time numbers are pretend data. The prototype does not read your real phone usage.*
-- All-time totals (phone-free time, sessions, goals kept this week, streak), Mimo's growth stages, and **Milestones** such as *First rest together* and *3-day streak*.
+- A note on the demo account explains that it comes with a sample week of history, so some milestones are already reached.
+- **This week:** a bar chart of phone-free minutes per day (Su to Sa) with the daily goal line, the dates it covers, and what's being measured: minutes from finished phone-free sessions, against the 60-minute daily goal.
+- **Your phone use** is clearly labelled **Sample data**: a pretend week of screen time by category (each category in its own colour, with a percentage), top apps and your peak usage time. **Make a goal for this** opens the goal editor already filled in for your biggest habit.
+- Tiles for phone-free time all time, sessions, goals kept this week (with the same count as the Goals tab) and your phone-free streak.
+- **Mimo's growth**: the five stages from Seed to Blossom, where Mimo is now, and growth points to the next stage.
+- **Milestones** such as *First rest together* and *3-day streak*, worked out from your real activity.
 
 ### Rewards
 
+- **How to earn sparks** is at the top, with **All the details** (opens Help) and a button to start phone-free time.
 - **Daily hello:** claim +5 free sparks once per day.
-- **Shop:** buy accessories for Mimo with sparks: Ribbon Bow (30), Cozy Scarf (50), Reading Glasses (60), Flower Crown (80) and Party Hat (120). Tap **Buy** to buy an item, and Mimo puts it on right away. Tap **Wear** on an item you own to switch to it, or tap **Wearing** (or **Take it off**) to remove it.
+- **Shop:** buy accessories for Mimo: Ribbon Bow (30), Cozy Scarf (50), Reading Glasses (60), Flower Crown (80) and Party Hat (120).
+  - **Buy · 30 sparks** → **Confirm · −30** (shows your balance before and after) → Mimo puts it on right away. An unconfirmed buy resets after a few seconds.
+  - An item you can't afford shows **🔒 Need *n* more** on its button and can't be tapped.
+  - **Wear** switches to an item you own, and **Take off** removes the one Mimo is wearing.
 - **Treats you promised yourself** lists the personal rewards from your goals.
-- **How to earn sparks** is a quick reminder, with a button to start phone-free time.
 
 ### Account
 
-Open it with the bear avatar at the top left of Home. Here you can see your stats, change your name, email or companion's name, change your password, **Log out**, or **Delete account**. The demo account can't be deleted.
+Open it with the bear avatar at the top left of Home. Here you can see your stats, change your name, email or companion's name, change your password, **Log out**, or **Delete account**. The demo account can't be deleted. You stay signed in between visits until you log out.
 
 ---
 
@@ -160,11 +178,11 @@ Open it with the bear avatar at the top left of Home. Here you can see your stat
 
 ## Limitations
 
-- **No real app blocking or tracking.** mimo can't see or limit your real phone use. Phone-free time is only counted inside the app's session timer.
-- **Screen-time numbers are pretend.** The "Your phone use" card shows a hard-coded sample week.
+- **No real app blocking or tracking.** mimo can't see or limit your real phone use. Phone-free time is only counted inside the app's session timer, and goal check-ins are self-reported (the goal editor and Help say so).
+- **Screen-time numbers are pretend.** The "Your phone use" card shows a hard-coded sample week and is labelled "Sample data".
 - **Accounts are simulated.** They're saved only on this browser or device, no emails are sent, and passwords aren't securely stored.
 - **No notifications or reminders.** Goals don't alert you at their set time.
-- **Data resets weekly.** Check-ins and daily phone-free minutes start over each Sunday.
+- **Data resets weekly.** Check-ins and daily phone-free minutes start over each Sunday. There's no history of previous weeks or monthly view yet.
 - **Best viewed at phone size.** On a wide desktop window the layout is centered but not designed for desktop.
 
 ## Troubleshooting
@@ -182,9 +200,13 @@ frontend/src/
     (auth)/            Log in and sign up
     (app)/(tabs)/      Home, Pet, Goals, Progress, Rewards
     (app)/focus.tsx    Phone-free session
+    (app)/play.tsx     Yarn-toss mini-game
+    (app)/help.tsx     Short "How mimo works": tour tasks and essentials
     (app)/goal-editor.tsx, account.tsx
-  components/mimo/     Mimo's illustrations, cards, nav bar, form parts
-  state/               Accounts, pet/sparks logic, goals, shop, sample usage data
+  components/mimo/     Mimo's illustrations, cards, nav bar, toast, tour quest card, form parts
+  state/               Accounts, pet/sparks logic, goals, shop, sample usage data, interactive tour
 ```
 
 Screenshots of the app are in [`screenshots/`](screenshots/).
+
+The changes made for DP6 in response to the peer heuristic evaluation are listed in [`CHANGELOG-DP6.md`](CHANGELOG-DP6.md).
